@@ -6,6 +6,7 @@
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-brightgreen.svg)](#)
 [![Remote MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-165DFF.svg)](https://meteo.weishenai.cn/ai-skill/?from=github)
 [![Qingchuan Meteo MCP connector](https://glama.ai/mcp/connectors/cn.weishenai.meteo/qingchuan-meteo/badges/score.svg)](https://glama.ai/mcp/connectors/cn.weishenai.meteo/qingchuan-meteo)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-xiaoguo123456-qc-meteo-e27ebae5/badge.svg)](https://www.tensorblock.co/mcp/servers/github-xiaoguo123456-qc-meteo-e27ebae5)
 [![English README](https://img.shields.io/badge/Docs-English-informational.svg)](./README.en.md)
 
 ![晴川观象 · 免费城市天气、全国实时预警与数值天气预报 API](./assets/weather-warnings-cover.jpg)
