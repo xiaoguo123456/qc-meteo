@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qc-meteo"
-version = "1.2.0"
-description = "Zero-dependency CLI, AI Agent Skill & Remote MCP client for Qingchuan Meteo (China 3,577-city weather, real-time NMC warnings, 4 NWP models, 51-member ensemble, ERA5 archive)"
+version = "1.3.0"
+description = "Zero-dependency CLI, AI Agent Skill & Remote MCP client for Qingchuan Meteo (China 3,577-city weather, real-time NMC warnings, 4 NWP models, 51-member ensemble, multi-year ERA5 archive, 29-province electricity spot prices & 17,842 renewable power forecasts)"
 readme = "README.md"
 requires-python = ">=3.8"
 license = {text = "MIT"}
@@ -23,6 +23,9 @@ keywords = [
     "ai-agent",
     "agent-skills",
     "cli",
+    "renewable-energy",
+    "power-forecast",
+    "electricity-spot-price",
 ]
 classifiers = [
     "Development Status :: 5 - Production/Stable",

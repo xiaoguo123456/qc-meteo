@@ -55,19 +55,30 @@ qc-meteo forecast --lat 41.16 --lon 114.70 --model ifs,gfs --preset wind_power -
 qc-meteo compare --lat 31.98 --lon 121.09 --variable shortwave_radiation --models ifs,aifs,gfs,grapes --days 3 --format json
 ```
 
-5. **ERA5 历史气象再分析数据**
+5. **ERA5 历史气象再分析数据（支持多年自动按年分段合并 CSV）**
 ```bash
-# 查询历史气象再分析（ERA5 约有 5 天发布延迟，单次跨度上限 366 天，多年请按年分段拉取）
-qc-meteo archive --lat 31.98 --lon 121.09 --start 2026-12-01 --end 2026-12-05 --model era5_seamless --hourly temperature_2m,wind_speed_100m,shortwave_radiation --format csv --output era5_history.csv
+# 查询历史气象再分析（ERA5 约有 5 天发布延迟，跨度超 1 年自动分段拉取并合并）
+qc-meteo archive --lat 31.98 --lon 121.09 --start 2023-01-01 --end 2025-12-31 --model era5_seamless --hourly temperature_2m,wind_speed_100m,shortwave_radiation --format csv --output era5_3years.csv
 
 # 查询近几日短期历史分析场 + 未来预报
 qc-meteo forecast --lat 31.98 --lon 121.09 --model ifs --past-days 7 --days 7 --format json
 ```
 
-6. **ECMWF 51 成员集合预报与海拔查询（中国区 0.25° 自主商用）**
+6. **ECMWF 51 成员集合预报与批量海拔查询（单次支持最多 100 个轨迹点）**
 ```bash
 qc-meteo ensemble --lat 31.98 --lon 121.09 --hourly temperature_2m,wind_speed_100m,shortwave_radiation,precipitation --days 7 --format json
 qc-meteo elevation --lat 31.98 --lon 121.09 --format json
+```
+
+7. **29 省电力现货出清电价 & 17,842 新能源场站功率预测**
+```bash
+# 查询全国或指定省份最新日前/实时现货电价与峰谷价差
+qc-meteo spot-price --province 江苏 --format text
+
+# 检索全国风电/光伏场站并查询单站四模型功率预测或全国区域爬坡预警
+qc-meteo stations --q 张北 --type wind --format text
+qc-meteo power-forecast --station-id zhangbei-wind --model ifs --format text
+qc-meteo power-forecast --region 西北 --hours 24 --format text
 ```
 
 ## 最佳实践

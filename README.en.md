@@ -11,16 +11,17 @@
 
 ![Qingchuan Meteo — Free China Weather, Warnings, NWP & ERA5 API](./assets/weather-warnings-cover.jpg)
 
-**Qingchuan Meteo ([meteo.weishenai.cn](https://meteo.weishenai.cn/weather-api/?from=github-en))** is a free, developer-friendly & AI-native weather data platform (free personal API key, no credit card required) providing **REST APIs**, a **zero-dependency Python CLI (`qc-meteo`)**, an **AI Agent `SKILL.md`**, and a **Streamable HTTP Remote MCP Server** (`https://meteo.weishenai.cn/api/mcp`) with 7 built-in tools.
+**Qingchuan Meteo ([meteo.weishenai.cn](https://meteo.weishenai.cn/weather-api/?from=github-en))** is a free, developer-friendly & AI-native weather and renewable energy data platform (free personal API key, no credit card required) providing **REST APIs** (with OpenAPI 3.1 at `/api/openapi.json`), a **zero-dependency Python CLI (`qc-meteo`)**, an **AI Agent `SKILL.md`**, and a **Streamable HTTP Remote MCP Server** (`https://meteo.weishenai.cn/api/mcp`) with 9 built-in read-only tools.
 
 ## Highlights
 
-- **China 3,577-City Fuzzy Search & Commercial-Grade Weather API**: Supports Chinese names, province+city combos, pinyin, 6-digit GB/T 2260 `adcode`, and suffix disambiguation. Returns real-time weather, Steadman feels-like temperature, Beaufort wind scale, 7–14 day daily forecasts (with sunrise/sunset), 24–72h hourly forecasts, 5 life indices, and active meteorological warnings.
+- **China 3,577-City Fuzzy Search & Commercial-Grade Weather API**: Supports Chinese names (including all 117 ethnic autonomous counties/prefectures), province+city combos, pinyin, 6-digit GB/T 2260 `adcode`, and suffix disambiguation. Returns real-time weather, Steadman feels-like temperature, Beaufort wind scale, 7–14 day daily forecasts (`hours=0` supported), 24–72h hourly forecasts, 5 life indices, and active meteorological warnings.
 - **Nationwide China Real-Time Meteorological Warnings API**: Syncs 1,100+ active county/city/province warnings every 5 minutes from NMC (`nmc.cn`) with automatic WMO SWIC CMA CAP RSS fallback, including full warning text and defense guides.
 - **4 Global NWP Models Side-by-Side**: ECMWF IFS (`0.25°`), ECMWF AIFS AI model (`0.25°`), NOAA GFS (`0.25°`), and CMA GRAPES (`0.125°`), including 10m/80m/100m wind speed and GHI/DNI/DHI solar radiation up to 14–16 days.
 - **51-Member ECMWF IFS Ensemble Forecast (China Domain)**: Direct ECMWF Open Data (CC-BY-4.0) quantiles (`mean`, `p10`, `p50`, `p90`, `min`, `max`).
-- **ERA5 Historical Reanalysis Archive**: Hourly global historical data from 1940 to present without CDS queuing.
-- **AI-Native**: Works out of the box with Claude Code, Cursor, Antigravity, OpenClaw, Windsurf, Cline, Cherry Studio, WorkBuddy, Dify, and Coze via `SKILL.md` + CLI or Remote MCP (7 tools).
+- **Multi-Year ERA5 Historical Reanalysis Archive**: Hourly global historical data from 1940 to present without CDS queuing; `qc-meteo archive` automatically chunks multi-year ranges and merges them into one CSV.
+- **China 29-Province Electricity Spot Prices & 17,842 Renewable Power Forecasts (New in v1.3.0)**: Query day-ahead & real-time electricity clearing prices (`/api/v1/meteo/spot-price`), search 17,842 wind/solar stations (`/api/v1/meteo/stations`), and retrieve single-station 14-day or nationwide 7-region power forecasts & ramp alerts (`/api/v1/meteo/power-forecast`).
+- **AI-Native**: Works out of the box with Claude Code, Cursor, Antigravity, OpenClaw, Windsurf, Cline, Cherry Studio, WorkBuddy, Dify, and Coze via `SKILL.md` + CLI or Remote MCP (9 tools).
 
 ---
 
@@ -96,12 +97,15 @@ curl -fsSL "https://meteo.weishenai.cn/api/v1/cli/install.sh" | sh
 # Save your free personal token
 qc-meteo auth login --token "qc_live_YOUR_TOKEN"
 
-# Query city weather, warnings, NWP comparison, ensemble, or ERA5 archive
+# Query city weather, warnings, NWP comparison, multi-year ERA5, spot prices, or power forecasts
 qc-meteo cities beijing
 qc-meteo weather --city 北京 --format text
 qc-meteo warnings --level orange --limit 10
 qc-meteo forecast --city 上海 --model ifs,aifs,gfs,grapes --days 7 --format csv -o shanghai.csv
-qc-meteo archive --city 酒泉 --start 2025-01-01 --end 2025-01-31 --format csv -o era5.csv
+qc-meteo archive --city 酒泉 --start 2023-01-01 --end 2025-12-31 --format csv -o era5_3yr.csv
+qc-meteo spot-price --province 江苏 --format text
+qc-meteo stations --q 张北 --type wind --limit 10
+qc-meteo power-forecast --station-id zhangbei-wind --model ifs --format text
 ```
 
 ### 4. Zero-Install Remote MCP Server (Streamable HTTP)
@@ -128,7 +132,7 @@ claude mcp add --transport http qingchuan-meteo https://meteo.weishenai.cn/api/m
 }
 ```
 
-Built-in MCP tools (7): `search_china_cities`, `get_city_weather`, `get_weather_warnings`, `get_weather_forecast`, `compare_nwp_models`, `search_station`, `list_meteo_catalog`.
+Built-in read-only MCP tools (9): `search_china_cities`, `get_city_weather`, `get_weather_warnings`, `get_weather_forecast`, `compare_nwp_models`, `get_spot_price`, `get_power_forecast`, `search_station`, `list_meteo_catalog`.
 
 ---
 
@@ -142,9 +146,14 @@ Built-in MCP tools (7): `search_china_cities`, `get_city_weather`, `get_weather_
 | `GET /api/v1/meteo/forecast` | `apiKey` | 4 global NWP models (ECMWF IFS / AIFS / GFS / GRAPES) hourly forecast |
 | `GET /api/v1/meteo/compare` | `apiKey` | Multi-model comparison with ensemble mean & spread |
 | `GET /api/v1/meteo/ensemble` | `apiKey` | 51-member ECMWF IFS ensemble forecast over China (`mean / p10 / p50 / p90 / min / max`) |
-| `GET /api/v1/meteo/archive` | `apiKey` | Hourly ERA5 historical climate reanalysis (1940–present) |
-| `GET /api/v1/meteo/elevation` | `apiKey` | High-resolution DEM elevation query |
-| `POST /api/mcp` | `apiKey` | Streamable HTTP Remote MCP Server (7 LLM-optimized tools) |
+| `GET /api/v1/meteo/archive` | `apiKey` | Hourly ERA5 historical climate reanalysis (1940–present, parallel quarterly chunking + 7d cache) |
+| `GET /api/v1/meteo/elevation` | `apiKey` | High-resolution DEM elevation query (up to 100 points per batch) |
+| `GET /api/v1/meteo/spot-price` | `apiKey` | China 29-province day-ahead & real-time electricity spot clearing prices (CNY/MWh) |
+| `GET /api/v1/meteo/spot-price/dates` | None | Available electricity spot price trading dates & 29-province directory |
+| `GET /api/v1/meteo/stations` | None | Search 17,842 China wind & solar renewable power stations |
+| `GET /api/v1/meteo/power-forecast` | `apiKey` | Single-station 14-day or nationwide 7-region renewable power forecast & ramp alerts |
+| `GET /api/openapi.json` | None | Full OpenAPI 3.1 schema (Swagger UI at `/api/docs`) |
+| `POST /api/mcp` | `apiKey` | Streamable HTTP Remote MCP Server (9 LLM-optimized read-only tools) |
 
 ## Links
 
