@@ -1,6 +1,6 @@
 ---
 name: qingchuan-meteo
-description: 通过晴川观象气象开放平台（qc-meteo CLI 或 REST API）查询任意经纬度多模型数值天气预报（ECMWF IFS/AIFS、NOAA GFS、CMA GRAPES）、风光新能源气象要素与多模型对比分析。当用户需要查询天气预报、风电/光伏气象曲线、多模型分歧度或导出气象 CSV 数据时使用此 Skill。
+description: 通过晴川观象气象开放平台（qc-meteo CLI 或 REST API）查询中国 3,577 城商业级天气与全国实时气象预警、任意经纬度 4 大全球数值天气预报模型（ECMWF IFS/AIFS、NOAA GFS、CMA GRAPES）、51 成员集合预报、ERA5 历史数据、29 省电力现货电价与 17,842 新能源场站风光功率预测。当用户需要查询天气、气象预警、风光新能源气象/功率曲线、电力现货电价、多模型分歧度或导出 CSV 数据时使用此 Skill。
 ---
 
 # 晴川观象气象数据 Skill
@@ -21,15 +21,16 @@ qc-meteo auth login --token "<YOUR_API_KEY>"
 
 1. **城市模糊搜索与商业级城市天气（推荐日常天气查询）**
 ```bash
-# 搜索全国 3,500+ 省/市/区县（支持简称、省市组合、拼音、adcode）
+# 搜索全国 3,577 省/市/区县（支持简称、省市组合、拼音、adcode，位置参数与 --q 均可）
+qc-meteo cities 朝阳 --format text
 qc-meteo cities --q 朝阳 --format json
 
 # 一键查实况 + 生效预警 + 未来 7–14 天 + 逐时 + 生活指数（穿衣/带伞/防晒/运动/洗车）
 qc-meteo weather --city 北京 --days 7 --hours 24 --format json
 qc-meteo weather --city 江苏南通 --format text
 
-# 查询全国或指定城市/省份的实时气象灾害预警（红/橙/黄/蓝）
-qc-meteo warnings --city 南京 --format text
+# 查询全国或指定城市/省份的实时气象灾害预警（红/橙/黄/蓝，加 --detail 输出完整正文与防御指南）
+qc-meteo warnings --city 南京 --detail --format text
 qc-meteo warnings --province 陕西 --level 橙 --format json
 ```
 
@@ -38,15 +39,13 @@ qc-meteo warnings --province 陕西 --level 橙 --format json
 qc-meteo models --format json
 ```
 
-3. **按城市或坐标查询多模型数值天气预报**
+3. **按城市或坐标查询多模型数值天气预报与导出 CSV**
 - 所有命令均支持 `--city 南京`、`--adcode 320100` 或 `--lat 31.98 --lon 121.09`
 - 预设：`basic`（常规）、`wind_power`（风电）、`solar_power`（光伏）、`extreme`（极端）
 ```bash
 qc-meteo forecast --city 江苏南通 --model ecmwf_ifs025 --preset solar_power --days 3 --format json
-```
 
-3. **导出 CSV 供 Python / Pandas 画图或回测**
-```bash
+# 导出 CSV 供 Python / Pandas 画图或回测
 qc-meteo forecast --lat 41.16 --lon 114.70 --model ifs,gfs --preset wind_power --days 7 --format csv --output ./zhangbei_wind.csv
 ```
 
@@ -67,17 +66,22 @@ qc-meteo forecast --lat 31.98 --lon 121.09 --model ifs --past-days 7 --days 7 --
 6. **ECMWF 51 成员集合预报与批量海拔查询（单次支持最多 100 个轨迹点）**
 ```bash
 qc-meteo ensemble --lat 31.98 --lon 121.09 --hourly temperature_2m,wind_speed_100m,shortwave_radiation,precipitation --days 7 --format json
-qc-meteo elevation --lat 31.98 --lon 121.09 --format json
+qc-meteo elevation --lat 31.98,32.05 --lon 121.09,118.78 --format text
 ```
 
-7. **29 省电力现货出清电价 & 17,842 新能源场站功率预测**
+7. **29 省电力现货出清电价 & 新能源场站功率预测**
 ```bash
-# 查询全国或指定省份最新日前/实时现货电价与峰谷价差
-qc-meteo spot-price --province 江苏 --format text
+# 查看已留存交易日与 29 省目录（免 Token）
+qc-meteo spot-price --list-dates --format text
 
-# 检索全国风电/光伏场站并查询单站四模型功率预测或全国区域爬坡预警
-qc-meteo stations --q 张北 --type wind --format text
-qc-meteo power-forecast --station-id zhangbei-wind --model ifs --format text
+# 查询全国或指定省份最新日前/实时现货电价与峰谷价差，或导出 96 点 CSV
+qc-meteo spot-price --province 江苏 --format text
+qc-meteo spot-price --province 山东 --format csv -o shandong_spot.csv
+
+# 检索全国风电/光伏场站并查询单站四模型功率预测或全国区域爬坡预警（支持导出 CSV）
+qc-meteo stations 张北 --type wind --format text
+qc-meteo power-forecast --station-id zhangbei-wind --model all --format text
+qc-meteo power-forecast --station-id zhangbei-wind --model ifs --format csv -o zhangbei_power.csv
 qc-meteo power-forecast --region 西北 --hours 24 --format text
 ```
 
