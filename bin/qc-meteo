@@ -16,6 +16,7 @@ from datetime import date as _date, timedelta as _timedelta
 from pathlib import Path
 
 DEFAULT_BASE_URL = "https://meteo.weishenai.cn"
+DEFAULT_MCP_PATH = "/api/mcp"
 CLI_VERSION = "1.3.0"
 CONFIG_DIR = Path.home() / ".config" / "qc-meteo"
 CONFIG_FILE = CONFIG_DIR / "config.json"
@@ -42,7 +43,13 @@ def _save_cfg(cfg: dict) -> None:
 def _resolve_auth(args) -> tuple[str, str]:
     cfg = _load_cfg()
     base = (getattr(args, "base_url", None) or os.getenv("QINGCHUAN_BASE_URL") or cfg.get("base_url") or DEFAULT_BASE_URL).rstrip("/")
-    token = getattr(args, "token", None) or os.getenv("QINGCHUAN_API_KEY") or cfg.get("token") or ""
+    token = (
+        getattr(args, "token", None)
+        or os.getenv("QINGCHUAN_API_KEY")
+        or os.getenv("QC_METEO_API_KEY")
+        or cfg.get("token")
+        or ""
+    )
     return base, token
 
 
@@ -335,6 +342,7 @@ def cmd_schema(args) -> None:
             "spot-price": "qc-meteo spot-price [--date YYYY-MM-DD] [--province 江苏] [--summary-only] [--list-dates] [--format json|text|csv] [--output spot.csv]",
             "stations": "qc-meteo stations [张北 | --q 张北] [--province 河北] [--type wind|solar] [--sort capacity|name] [--limit 20] [--offset 0] [--format json|text]",
             "power-forecast": "qc-meteo power-forecast [--station-id zhangbei-wind --model ifs|aifs|gfs|grapes|all | --region 西北 --hours 24] [--format json|text|csv] [--output power.csv]",
+            "mcp": "qc-meteo mcp [--url https://meteo.weishenai.cn/api/mcp] [--timeout 45]（零依赖 stdio MCP 代理，支持无 Key 握手/tools/list 与 Bearer Token 工具调用）",
         },
     }
     _emit(True, schema, fmt=args.format)
@@ -783,6 +791,222 @@ def cmd_power_forecast(args) -> None:
     _emit(True, data, fmt=args.format)
 
 
+def _parse_sse_json_messages(raw_text: str) -> list[dict]:
+    messages: list[dict] = []
+    data_lines: list[str] = []
+
+    def _flush() -> None:
+        if not data_lines:
+            return
+        payload = "\n".join(data_lines).strip()
+        data_lines.clear()
+        if not payload:
+            return
+        try:
+            obj = json.loads(payload)
+        except ValueError:
+            return
+        if isinstance(obj, dict):
+            messages.append(obj)
+        elif isinstance(obj, list):
+            messages.extend(item for item in obj if isinstance(item, dict))
+
+    for raw_line in raw_text.splitlines():
+        line = raw_line.rstrip("\r")
+        if not line:
+            _flush()
+            continue
+        if line.startswith(":"):
+            continue
+        if line.startswith("data:"):
+            value = line[5:]
+            if value.startswith(" "):
+                value = value[1:]
+            data_lines.append(value)
+    _flush()
+    return messages
+
+
+def _mcp_jsonrpc_error(req_id, code: int, message: str) -> dict:
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": code, "message": message},
+    }
+
+
+def _forward_mcp_request(
+    mcp_url: str,
+    token: str,
+    payload: dict,
+    *,
+    timeout: int = 45,
+    protocol_version: str | None = None,
+    session_id: str | None = None,
+) -> tuple[list[dict], str | None]:
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+        "User-Agent": f"qc-meteo/{CLI_VERSION}",
+    }
+    if protocol_version:
+        headers["MCP-Protocol-Version"] = protocol_version
+    if session_id:
+        headers["Mcp-Session-Id"] = session_id
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    is_notification = "id" not in payload
+    req_id = payload.get("id")
+    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    req = urllib.request.Request(mcp_url, data=body, headers=headers, method="POST")
+
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            new_session_id = resp.headers.get("Mcp-Session-Id") or session_id
+            content_type = (resp.headers.get("Content-Type") or "").lower()
+            raw = resp.read().decode("utf-8", errors="replace").strip()
+            if not raw or resp.status in (202, 204):
+                return [], new_session_id
+            if "text/event-stream" in content_type:
+                return _parse_sse_json_messages(raw), new_session_id
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                return [parsed], new_session_id
+            if isinstance(parsed, list):
+                return [item for item in parsed if isinstance(item, dict)], new_session_id
+            return [], new_session_id
+    except urllib.error.HTTPError as err:
+        raw = err.read().decode("utf-8", errors="replace").strip()
+        if is_notification:
+            return [], session_id
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict) and parsed.get("jsonrpc") == "2.0" and "error" in parsed:
+                if "id" not in parsed:
+                    parsed["id"] = req_id
+                return [parsed], session_id
+            detail = parsed.get("detail") or parsed.get("message") or raw
+        except ValueError:
+            detail = raw or err.reason
+        return [_mcp_jsonrpc_error(req_id, -32000, f"HTTP {err.code}: {detail}")], session_id
+    except (TimeoutError, socket.timeout):
+        if is_notification:
+            return [], session_id
+        return [_mcp_jsonrpc_error(req_id, -32000, f"Upstream MCP request timed out after {timeout}s")], session_id
+    except urllib.error.URLError as err:
+        if is_notification:
+            return [], session_id
+        reason = err.reason
+        if isinstance(reason, (TimeoutError, socket.timeout)):
+            return [_mcp_jsonrpc_error(req_id, -32000, f"Upstream MCP request timed out after {timeout}s")], session_id
+        return [_mcp_jsonrpc_error(req_id, -32000, f"Upstream MCP network error: {reason}")], session_id
+    except ValueError as err:
+        if is_notification:
+            return [], session_id
+        return [_mcp_jsonrpc_error(req_id, -32603, f"Invalid JSON from upstream MCP endpoint: {err}")], session_id
+
+
+def run_mcp_stdio(
+    mcp_url: str,
+    token: str = "",
+    *,
+    timeout: int = 45,
+    stdin=None,
+    stdout=None,
+    stderr=None,
+) -> int:
+    in_stream = stdin if stdin is not None else sys.stdin
+    out_stream = stdout if stdout is not None else sys.stdout
+    err_stream = stderr if stderr is not None else sys.stderr
+
+    protocol_version: str | None = None
+    session_id: str | None = None
+
+    def _write_message(obj) -> None:
+        out_stream.write(json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n")
+        out_stream.flush()
+
+    def _handle_single(msg: dict) -> list[dict]:
+        nonlocal protocol_version, session_id
+        if msg.get("method") == "initialize":
+            params = msg.get("params")
+            if isinstance(params, dict) and isinstance(params.get("protocolVersion"), str):
+                protocol_version = params["protocolVersion"]
+
+        is_notification = "id" not in msg
+        responses, session_id = _forward_mcp_request(
+            mcp_url,
+            token,
+            msg,
+            timeout=timeout,
+            protocol_version=protocol_version,
+            session_id=session_id,
+        )
+
+        if msg.get("method") == "initialize":
+            for resp in responses:
+                res = resp.get("result")
+                if isinstance(res, dict) and isinstance(res.get("protocolVersion"), str):
+                    protocol_version = res["protocolVersion"]
+
+        if is_notification:
+            return []
+        if not responses:
+            return [_mcp_jsonrpc_error(msg.get("id"), -32603, "Upstream MCP endpoint returned an empty response")]
+        return responses
+
+    try:
+        while True:
+            raw_line = in_stream.readline()
+            if not raw_line:
+                break
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                incoming = json.loads(line)
+            except ValueError as exc:
+                _write_message(_mcp_jsonrpc_error(None, -32700, f"Parse error: {exc}"))
+                continue
+
+            if isinstance(incoming, dict):
+                for resp in _handle_single(incoming):
+                    _write_message(resp)
+            elif isinstance(incoming, list):
+                if not incoming:
+                    _write_message(_mcp_jsonrpc_error(None, -32600, "Invalid Request: empty batch"))
+                    continue
+                batch_responses: list[dict] = []
+                for item in incoming:
+                    if isinstance(item, dict):
+                        batch_responses.extend(_handle_single(item))
+                    else:
+                        batch_responses.append(_mcp_jsonrpc_error(None, -32600, "Invalid Request"))
+                if batch_responses:
+                    _write_message(batch_responses)
+            else:
+                _write_message(_mcp_jsonrpc_error(None, -32600, "Invalid Request"))
+    except (KeyboardInterrupt, BrokenPipeError):
+        return 0
+    except Exception as exc:  # pragma: no cover - defensive fallback
+        try:
+            err_stream.write(f"qc-meteo mcp proxy error: {exc}\n")
+            err_stream.flush()
+        except OSError:
+            pass
+        return 1
+    return 0
+
+
+def cmd_mcp(args) -> None:
+    base, token = _resolve_auth(args)
+    mcp_url = getattr(args, "url", None) or os.getenv("QINGCHUAN_MCP_URL") or f"{base}{DEFAULT_MCP_PATH}"
+    code = run_mcp_stdio(mcp_url, token, timeout=args.timeout)
+    if code:
+        sys.exit(code)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="qc-meteo", description="晴川观象气象数据 Agent-Native CLI")
     parser.add_argument("-V", "--version", action="version", version=f"qc-meteo {CLI_VERSION}")
@@ -938,6 +1162,11 @@ def main() -> None:
     p_pf.add_argument("--format", choices=["json", "text", "csv"], default="json")
     p_pf.add_argument("--output", "-o", help="导出到本地文件路径（支持 .csv / .json）")
     p_pf.set_defaults(func=cmd_power_forecast)
+
+    p_mcp = sub.add_parser("mcp", help="启动零依赖 stdio MCP 代理（透明桥接远程 Streamable HTTP MCP 端点）")
+    p_mcp.add_argument("--url", help=f"覆盖远程 MCP 端点（默认 <base-url>{DEFAULT_MCP_PATH}）")
+    p_mcp.add_argument("--timeout", type=int, default=45, help="上游 MCP HTTP 请求超时秒数（默认 45）")
+    p_mcp.set_defaults(func=cmd_mcp)
 
     args = parser.parse_args()
     try:

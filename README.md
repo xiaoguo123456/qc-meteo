@@ -161,6 +161,17 @@ claude mcp add --transport http qingchuan-meteo https://meteo.weishenai.cn/api/m
 
 内置 9 个只读 MCP Tools：`search_china_cities`、`get_city_weather`、`get_weather_warnings`、`get_weather_forecast`、`compare_nwp_models`、`get_spot_price`、`get_power_forecast`、`search_station`、`list_meteo_catalog`。
 
+**本地 stdio MCP 代理 / Docker（适用于仅支持 stdio 的 MCP 客户端）**：
+
+```bash
+# 方式 A：通过已安装的 CLI（零依赖，通过 QINGCHUAN_API_KEY 传 Token；无 Key 也可完成握手与 tools/list）
+QINGCHUAN_API_KEY=qc_live_YOUR_TOKEN qc-meteo mcp
+
+# 方式 B：通过仓库 Dockerfile 运行
+docker build -t qc-meteo-mcp .
+docker run --rm -i -e QINGCHUAN_API_KEY=qc_live_YOUR_TOKEN qc-meteo-mcp
+```
+
 ### 5. Agent Skill（Claude Code / OpenClaw / Antigravity / Codex）
 
 仓库同时在根目录 `./SKILL.md` 和 `./skills/qingchuan-meteo/SKILL.md` 提供标准 Skill 定义，支持直接安装或让 Agent 读取 `https://meteo.weishenai.cn/api/v1/cli/SKILL.md`。

@@ -24,8 +24,10 @@ jobs:
 
       - name: Smoke check CLI and package
         run: |
-          python -m py_compile qc_meteo/cli.py bin/qc-meteo
+          python -m py_compile qc_meteo/cli.py qc_meteo/mcp_stdio.py bin/qc-meteo
+          python -m unittest discover -s tests -p "test_*.py" -v
           python -m qc_meteo.cli --help >/dev/null
+          python -m qc_meteo.mcp_stdio --help >/dev/null
           python -m pip install --no-deps .
           qc-meteo --help >/dev/null
 

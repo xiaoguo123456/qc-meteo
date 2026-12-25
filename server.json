@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.xiaoguo123456/qc-meteo",
+  "title": "Qingchuan Meteo (qc-meteo)",
+  "description": "Free China 3,577-city weather, real-time NMC warnings, 4 NWP models, ERA5 & power market data.",
+  "repository": {
+    "url": "https://github.com/xiaoguo123456/qc-meteo",
+    "source": "github"
+  },
+  "version": "1.3.0",
+  "websiteUrl": "https://meteo.weishenai.cn/ai-skill/",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://meteo.weishenai.cn/api/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Optional Bearer token (Bearer qc_live_...) for tool calls; initialize and tools/list work without credentials.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

@@ -134,6 +134,17 @@ claude mcp add --transport http qingchuan-meteo https://meteo.weishenai.cn/api/m
 
 Built-in read-only MCP tools (9): `search_china_cities`, `get_city_weather`, `get_weather_warnings`, `get_weather_forecast`, `compare_nwp_models`, `get_spot_price`, `get_power_forecast`, `search_station`, `list_meteo_catalog`.
 
+**Local stdio MCP proxy / Docker (for stdio-only MCP clients)**:
+
+```bash
+# Option A: via installed CLI (zero dependencies; initialize & tools/list work without credentials)
+QINGCHUAN_API_KEY=qc_live_YOUR_TOKEN qc-meteo mcp
+
+# Option B: via included Dockerfile
+docker build -t qc-meteo-mcp .
+docker run --rm -i -e QINGCHUAN_API_KEY=qc_live_YOUR_TOKEN qc-meteo-mcp
+```
+
 ---
 
 ## REST API Endpoints
