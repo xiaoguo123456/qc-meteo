@@ -11,7 +11,7 @@ LABEL org.opencontainers.image.source="https://github.com/xiaoguo123456/qc-meteo
 WORKDIR /app
 
 COPY qc_meteo /app/qc_meteo
-COPY bin/qc-meteo /usr/local/bin/qc-meteo
+COPY qc_meteo/cli.py /usr/local/bin/qc-meteo
 COPY glama.json mcp.json server.json LICENSE README.md /app/
 
 RUN chmod +x /usr/local/bin/qc-meteo \

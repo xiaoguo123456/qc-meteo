@@ -17,7 +17,7 @@ from pathlib import Path
 
 DEFAULT_BASE_URL = "https://meteo.weishenai.cn"
 DEFAULT_MCP_PATH = "/api/mcp"
-CLI_VERSION = "1.3.0"
+CLI_VERSION = "1.3.1"
 CONFIG_DIR = Path.home() / ".config" / "qc-meteo"
 CONFIG_FILE = CONFIG_DIR / "config.json"
 
