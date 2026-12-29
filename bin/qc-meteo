@@ -91,11 +91,13 @@ def _http_get(url: str, token: str, *, timeout: int = 30) -> dict:
         raise RuntimeError(f"网络错误：{err.reason}") from None
 
 
-def _write_text_file(path_str: str, content: str) -> Path:
+def _write_text_file(path_str: str, content: str, *, newline: str | None = None) -> Path:
     out_path = Path(path_str)
     if out_path.parent and not out_path.parent.exists():
         out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(content, encoding="utf-8")
+    # CSV writers already supply CRLF. Disable newline translation for those files.
+    with out_path.open("w", encoding="utf-8", newline=newline) as f:
+        f.write(content)
     return out_path
 
 
@@ -485,7 +487,7 @@ def cmd_forecast(args) -> None:
 
     if args.output:
         if args.format == "csv" or Path(args.output).suffix.lower() == ".csv":
-            out_path = _write_text_file(args.output, _hourly_to_csv(data))
+            out_path = _write_text_file(args.output, _hourly_to_csv(data), newline="")
         else:
             out_path = _write_text_file(args.output, json.dumps(data, ensure_ascii=False, indent=2))
         _emit(True, {"saved": str(out_path.resolve()), "hours": len((data.get("hourly") or {}).get("time") or [])}, fmt="json")
@@ -563,7 +565,7 @@ def cmd_archive(args) -> None:
     data = _merge_hourly_parts(parts)
     if args.output:
         if args.format == "csv" or Path(args.output).suffix.lower() == ".csv":
-            out_path = _write_text_file(args.output, _hourly_to_csv(data))
+            out_path = _write_text_file(args.output, _hourly_to_csv(data), newline="")
         else:
             out_path = _write_text_file(args.output, json.dumps(data, ensure_ascii=False, indent=2))
         _emit(True, {"saved": str(out_path.resolve()), "hours": len((data.get("hourly") or {}).get("time") or []), "chunks": len(parts)}, fmt="json")
@@ -689,7 +691,7 @@ def cmd_spot_price(args) -> None:
     if args.output:
         if args.format == "csv" or Path(args.output).suffix.lower() == ".csv":
             csv_text, rows = _spot_price_to_csv(data)
-            out_path = _write_text_file(args.output, csv_text)
+            out_path = _write_text_file(args.output, csv_text, newline="")
             _emit(True, {"saved": str(out_path.resolve()), "date": data.get("date"), "rows": rows, "provinces": len(data.get("provinces") or [])}, fmt="json")
         else:
             out_path = _write_text_file(args.output, json.dumps(data, ensure_ascii=False, indent=2))
@@ -748,7 +750,7 @@ def cmd_power_forecast(args) -> None:
     if args.output:
         if args.format == "csv" or Path(args.output).suffix.lower() == ".csv":
             csv_text, rows = _power_forecast_to_csv(data)
-            out_path = _write_text_file(args.output, csv_text)
+            out_path = _write_text_file(args.output, csv_text, newline="")
             _emit(True, {"saved": str(out_path.resolve()), "mode": data.get("mode"), "rows": rows}, fmt="json")
         else:
             out_path = _write_text_file(args.output, json.dumps(data, ensure_ascii=False, indent=2))
