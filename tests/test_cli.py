@@ -129,6 +129,18 @@ class TestCliParsingAndFormatting(unittest.TestCase):
         self.assertIn("[黄色·大风]", out)
         self.assertIn("生活指数: 穿衣: 寒冷 | 带伞: 不带伞", out)
 
+    def test_forecast_csv_file_preserves_record_boundaries(self):
+        payload = {"hourly": {"time": ["08:00", "09:00"], "temperature_2m": [0, 1]}}
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = Path(tmpdir) / "forecast.csv"
+            self._run_cli(["--token", "qc_live_test", "forecast", "--city", "北京", "-o", str(csv_path)], payload)
+            with csv_path.open(encoding="utf-8", newline="") as f:
+                self.assertEqual(list(csv.reader(f)), [
+                    ["time", "temperature_2m"],
+                    ["08:00", "0"],
+                    ["09:00", "1"],
+                ])
+
     def test_spot_price_csv_export_and_list_dates(self):
         payload = {
             "date": "2026-12-22",
@@ -162,6 +174,7 @@ class TestCliParsingAndFormatting(unittest.TestCase):
             self.assertTrue(res["ok"])
             self.assertEqual(res["data"]["rows"], 2)
             rows = list(csv.reader(csv_path.read_text(encoding="utf-8").splitlines()))
+            self.assertEqual(len(rows), 1 + res["data"]["rows"])
             self.assertEqual(rows[0], ["date", "area_code", "province", "slot_start", "slot_end", "time", "day_ahead", "real_time", "unit"])
             self.assertEqual(rows[1][2], "山东")
             self.assertEqual(rows[1][5], "00:15")
